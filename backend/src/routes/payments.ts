@@ -6,7 +6,7 @@ import crypto from "crypto";
 
 const router = Router();
 
-// GET /api/payments — Get payments for institute or all (super admin)
+// GET /api/payments
 router.get("/", authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const role     = req.user!.role;
@@ -34,53 +34,55 @@ router.get("/", authenticate, async (req: AuthRequest, res: Response): Promise<v
   }
 });
 
-// POST /api/payments/create-order — Create Razorpay order
+// POST /api/payments/create-order
 router.post("/create-order", authenticate, requireRole("student"),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       const { course_id } = req.body;
 
-      const course = await prisma.course.findUnique({ where: { id: course_id } });
+      const course = await prisma.course.findUnique({ where: { id: String(course_id) } });
       if (!course) {
         res.status(404).json({ error: "Course not found", code: "NOT_FOUND" });
         return;
       }
       if (course.is_free) {
-        res.status(400).json({ error: "Course is free, no payment needed", code: "FREE_COURSE" });
+        res.status(400).json({ error: "Course is free", code: "FREE_COURSE" });
         return;
       }
 
-      // Check if already enrolled
       const existing = await prisma.enrollment.findUnique({
-        where: { student_id_course_id: { student_id: req.user!.id, course_id } },
+        where: { student_id_course_id: { student_id: req.user!.id, course_id: String(course_id) } },
       });
       if (existing) {
         res.status(409).json({ error: "Already enrolled", code: "ALREADY_ENROLLED" });
         return;
       }
 
-      const amount = Math.round(Number(course.price) * 100); // paise
+      const amount        = Number(course.price);
+      const platformFee   = amount * 0.05;
+      const institutePayout = amount * 0.95;
 
-      // Create payment record
       const payment = await prisma.payment.create({
         data: {
-          student_id: req.user!.id,
-          course_id,
-          tenant_id:  course.tenant_id,
-          amount:     Number(course.price),
-          currency:   "INR",
-          status: "pending" as PaymentStatus,
+          student_id:        req.user!.id,
+          course_id:         String(course_id),
+          tenant_id:         course.tenant_id,
+          amount,
+          currency:          "INR",
+          status:            PaymentStatus.created,
+          platform_fee:      platformFee,
+          institute_payout:  institutePayout,
           razorpay_order_id: `order_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         },
       });
 
       res.json({
-        orderId:  payment.razorpay_order_id,
-        amount,
-        currency: "INR",
-        keyId:    process.env.RAZORPAY_KEY_ID || "rzp_test_placeholder",
+        orderId:     payment.razorpay_order_id,
+        amount:      Math.round(amount * 100), // paise for Razorpay
+        currency:    "INR",
+        keyId:       process.env.RAZORPAY_KEY_ID || "rzp_test_placeholder",
         courseTitle: course.title,
-        paymentId: payment.id,
+        paymentId:   payment.id,
       });
     } catch (err) {
       console.error(err);
@@ -89,13 +91,12 @@ router.post("/create-order", authenticate, requireRole("student"),
   }
 );
 
-// POST /api/payments/verify — Verify payment and enroll student
+// POST /api/payments/verify
 router.post("/verify", authenticate, requireRole("student"),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-      const { razorpay_order_id, razorpay_payment_id, razorpay_signature, payment_id } = req.body;
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
 
-      // Find payment
       const payment = await prisma.payment.findFirst({
         where: { razorpay_order_id },
         include: { course: true },
@@ -106,28 +107,28 @@ router.post("/verify", authenticate, requireRole("student"),
         return;
       }
 
-      // Verify signature (skip in test mode if key is placeholder)
+      // Verify Razorpay signature
       const secret = process.env.RAZORPAY_KEY_SECRET || "";
       if (secret && secret !== "your_razorpay_secret_here") {
-        const body      = razorpay_order_id + "|" + razorpay_payment_id;
-        const expected  = crypto.createHmac("sha256", secret).update(body).digest("hex");
+        const body     = razorpay_order_id + "|" + razorpay_payment_id;
+        const expected = crypto.createHmac("sha256", secret).update(body).digest("hex");
         if (expected !== razorpay_signature) {
           res.status(400).json({ error: "Invalid payment signature", code: "INVALID_SIGNATURE" });
           return;
         }
       }
 
-      // Update payment status
+      // Mark payment as paid
       await prisma.payment.update({
         where: { id: payment.id },
         data: {
-          status: "completed" as PaymentStatus,
+          status:              PaymentStatus.paid,
           razorpay_payment_id,
-          razorpay_signature,
+          razorpay_signature:  razorpay_signature || null,
         },
       });
 
-      // Create enrollment
+      // Enroll student
       await prisma.enrollment.upsert({
         where: { student_id_course_id: { student_id: req.user!.id, course_id: payment.course_id } },
         update: {},

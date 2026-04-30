@@ -5,23 +5,21 @@ import { authenticate, requireRole, AuthRequest } from "../middleware/auth";
 
 const router = Router();
 
-// GET /api/users — Get users in tenant
+// GET /api/users
 router.get("/", authenticate,
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       const { role: filterRole } = req.query;
-      const userRole  = req.user!.role;
-      const tenantId  = req.user!.tenant_id;
+      const userRole = req.user!.role;
+      const tenantId = req.user!.tenant_id;
 
-      // Super admin sees all
-      // Institute admin + teacher see their institute only
       const where: any = {};
 
       if (userRole === "super_admin") {
-        if (filterRole) where.role = filterRole as string;
+        if (filterRole) where.role = String(filterRole);
       } else if (tenantId) {
         where.tenant_id = tenantId;
-        if (filterRole) where.role = filterRole as string;
+        if (filterRole) where.role = String(filterRole);
       } else {
         res.json({ users: [] });
         return;
@@ -53,19 +51,20 @@ router.get("/", authenticate,
   }
 );
 
-// PATCH /api/users/:id — Update user
+// PATCH /api/users/:id
 router.patch("/:id", authenticate,
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
+      const id = String(req.params.id);
       const { name, phone, avatar_url } = req.body;
 
-      if (req.user!.id !== req.params.id && req.user!.role !== "super_admin") {
+      if (req.user!.id !== id && req.user!.role !== "super_admin") {
         res.status(403).json({ error: "Cannot update other users", code: "FORBIDDEN" });
         return;
       }
 
       const user = await prisma.user.update({
-        where: { id: req.params.id },
+        where: { id },
         data: {
           ...(name && { name }),
           ...(phone && { phone }),
@@ -75,60 +74,38 @@ router.patch("/:id", authenticate,
       });
       res.json({ user });
     } catch (err) {
+      console.error(err);
       res.status(500).json({ error: "Server error", code: "SERVER_ERROR" });
     }
   }
 );
 
-// PATCH /api/users/:id/toggle-active — Suspend/activate
+// PATCH /api/users/:id/toggle-active
 router.patch("/:id/toggle-active", authenticate,
   requireRole("super_admin", "institute_admin"),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-      const user = await prisma.user.findUnique({ where: { id: req.params.id } });
+      const id = String(req.params.id);
+      const user = await prisma.user.findUnique({ where: { id } });
       if (!user) {
         res.status(404).json({ error: "User not found", code: "NOT_FOUND" });
         return;
       }
 
       const updated = await prisma.user.update({
-        where: { id: req.params.id },
+        where: { id },
         data: { is_active: !user.is_active },
         select: { id: true, name: true, is_active: true },
       });
       res.json({ user: updated });
     } catch (err) {
+      console.error(err);
       res.status(500).json({ error: "Server error", code: "SERVER_ERROR" });
     }
   }
 );
 
-// GET /api/users/students — Students in tenant
-router.get("/students", authenticate,
-  requireRole("super_admin", "institute_admin", "teacher"),
-  async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-      const students = await prisma.user.findMany({
-        where: {
-          role: "student",
-          tenant_id: req.user!.role === "super_admin" ? undefined : req.user!.tenant_id!,
-        },
-        select: {
-          id: true, name: true, email: true, phone: true, avatar_url: true, created_at: true,
-          enrollments: {
-            select: { course_id: true, progress_percent: true, enrolled_at: true },
-          },
-        },
-        orderBy: { created_at: "desc" },
-      });
-      res.json({ students });
-    } catch (err) {
-      res.status(500).json({ error: "Server error", code: "SERVER_ERROR" });
-    }
-  }
-);
-
-// POST /api/users/invite-teacher — Institute admin adds a teacher
+// POST /api/users/invite-teacher
 router.post("/invite-teacher", authenticate,
   requireRole("institute_admin", "super_admin"),
   async (req: AuthRequest, res: Response): Promise<void> => {
@@ -140,7 +117,6 @@ router.post("/invite-teacher", authenticate,
         res.status(400).json({ error: "Name, email, password required", code: "MISSING_FIELDS" });
         return;
       }
-
       if (!tenantId) {
         res.status(400).json({ error: "No institute found", code: "NO_TENANT" });
         return;
@@ -155,12 +131,11 @@ router.post("/invite-teacher", authenticate,
       const passwordHash = await bcrypt.hash(password, 12);
       const teacher = await prisma.user.create({
         data: {
-          name,
-          email,
+          name, email,
           password_hash: passwordHash,
-          role: "teacher",
-          tenant_id: tenantId,
-          is_active: true,
+          role:          "teacher",
+          tenant_id:     tenantId,
+          is_active:     true,
         },
         select: { id: true, name: true, email: true, role: true, tenant_id: true, created_at: true },
       });

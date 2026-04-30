@@ -79,21 +79,20 @@ model Institute {
   max_students        Int              @default(100)
   razorpay_account_id String?
   is_active           Boolean          @default(true)
-  
-  // NEW FIELDS
-  description         String?
-  city                String?
-  state               String?
-  phone               String?
-  website             String?
-  established_year    Int?
-  rating              Float            @default(0)
-  total_reviews       Int              @default(0)
-  banner_url          String?
-  subjects            String[]         @default([])
-  
-  created_at          DateTime         @default(now())
-  updated_at          DateTime         @updatedAt
+
+  description      String?
+  city             String?
+  state            String?
+  phone            String?
+  website          String?
+  established_year Int?
+  rating           Float    @default(0)
+  total_reviews    Int      @default(0)
+  banner_url       String?
+  subjects         String[] @default([])
+
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
 
   owner   User     @relation("InstituteOwner", fields: [owner_id], references: [id])
   courses Course[]
@@ -175,18 +174,19 @@ model Enrollment {
 }
 
 model Payment {
-  id                  String        @id @default(uuid())
-  tenant_id           String
-  student_id          String
-  course_id           String
-  amount              Decimal
-  currency            String        @default("INR")
-  razorpay_order_id   String        @unique
-  razorpay_payment_id String?
-  status              PaymentStatus @default(created)
-  platform_fee        Decimal
-  institute_payout    Decimal
-  created_at          DateTime      @default(now())
+  id                   String        @id @default(uuid())
+  tenant_id            String
+  student_id           String
+  course_id            String
+  amount               Decimal
+  currency             String        @default("INR")
+  razorpay_order_id    String        @unique
+  razorpay_payment_id  String?
+  razorpay_signature   String?
+  status               PaymentStatus @default(created)
+  platform_fee         Decimal       @default(0)
+  institute_payout     Decimal       @default(0)
+  created_at           DateTime      @default(now())
 
   student User   @relation(fields: [student_id], references: [id])
   course  Course @relation(fields: [course_id], references: [id])

@@ -199,54 +199,57 @@ router.post("/google", async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, name, avatar, googleId } = req.body;
 
-    if (!email || !googleId) {
-      res.status(400).json({ error: "Missing Google credentials", code: "MISSING_FIELDS" });
+    if (!email) {
+      res.status(400).json({ error: "Email required", code: "MISSING_FIELDS" });
       return;
     }
 
-    // Check if user exists
     let user = await prisma.user.findUnique({ where: { email } });
 
     if (!user) {
-      // Auto-register new Google users as students
       user = await prisma.user.create({
         data: {
           email,
           name:          name || email.split("@")[0],
-          password_hash: await bcrypt.hash(googleId + process.env.JWT_SECRET, 12),
+          password_hash: await bcrypt.hash(googleId + "google", 12),
           role:          "student",
           avatar_url:    avatar || null,
           is_active:     true,
         },
       });
-    } else {
-      // Update avatar if changed
-      if (avatar && !user.avatar_url) {
-        await prisma.user.update({
-          where: { id: user.id },
-          data:  { avatar_url: avatar },
-        });
-      }
+    } else if (avatar && !user.avatar_url) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data:  { avatar_url: avatar },
+      });
     }
 
     if (!user.is_active) {
-      res.status(403).json({ error: "Account suspended", code: "ACCOUNT_SUSPENDED" });
+      res.status(403).json({ error: "Account suspended", code: "SUSPENDED" });
       return;
     }
 
-    const tokens = signTokens(user);
+    const access = jwt.sign(
+      { id: user.id, email: user.email, role: user.role, tenant_id: user.tenant_id },
+      process.env.JWT_SECRET!,
+      { expiresIn: "7d" }
+    );
+    const refresh = jwt.sign(
+      { id: user.id },
+      process.env.JWT_REFRESH_SECRET!,
+      { expiresIn: "30d" }
+    );
 
     res.json({
       user: {
         id: user.id, email: user.email, name: user.name,
-        role: user.role, tenant_id: user.tenant_id,
-        avatar_url: user.avatar_url,
+        role: user.role, tenant_id: user.tenant_id, avatar_url: user.avatar_url,
       },
-      accessToken:  tokens.access,
-      refreshToken: tokens.refresh,
+      accessToken:  access,
+      refreshToken: refresh,
     });
   } catch (err) {
-    console.error(err);
+    console.error("Google auth error:", err);
     res.status(500).json({ error: "Server error", code: "SERVER_ERROR" });
   }
 });

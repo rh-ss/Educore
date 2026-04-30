@@ -4,7 +4,7 @@ import { authenticate, requireRole, AuthRequest } from "../middleware/auth";
 
 const router = Router();
 
-// GET /api/institutes — Super admin gets all, institute_admin gets own
+// GET /api/institutes
 router.get("/", authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (req.user!.role === "super_admin") {
@@ -20,11 +20,12 @@ router.get("/", authenticate, async (req: AuthRequest, res: Response): Promise<v
       res.json({ institutes: institute ? [institute] : [] });
     }
   } catch (err) {
+    console.error(err);
     res.status(500).json({ error: "Server error", code: "SERVER_ERROR" });
   }
 });
 
-// POST /api/institutes — Create institute (super_admin or institute_admin self-onboard)
+// POST /api/institutes
 router.post("/", authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { name, slug, primary_color, logo_url } = req.body;
@@ -49,7 +50,6 @@ router.post("/", authenticate, async (req: AuthRequest, res: Response): Promise<
       },
     });
 
-    // Update user's tenant_id
     await prisma.user.update({
       where: { id: req.user!.id },
       data: { tenant_id: institute.id },
@@ -57,6 +57,7 @@ router.post("/", authenticate, async (req: AuthRequest, res: Response): Promise<
 
     res.status(201).json({ institute });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ error: "Server error", code: "SERVER_ERROR" });
   }
 });
@@ -64,8 +65,9 @@ router.post("/", authenticate, async (req: AuthRequest, res: Response): Promise<
 // GET /api/institutes/:id
 router.get("/:id", authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    const id = String(req.params.id);
     const institute = await prisma.institute.findUnique({
-      where: { id: req.params.id },
+      where: { id },
       include: {
         owner: { select: { id: true, name: true, email: true } },
         courses: { select: { id: true, title: true, is_published: true } },
@@ -77,6 +79,7 @@ router.get("/:id", authenticate, async (req: AuthRequest, res: Response): Promis
     }
     res.json({ institute });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ error: "Server error", code: "SERVER_ERROR" });
   }
 });
@@ -84,9 +87,10 @@ router.get("/:id", authenticate, async (req: AuthRequest, res: Response): Promis
 // PATCH /api/institutes/:id
 router.patch("/:id", authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    const id = String(req.params.id);
     const { name, logo_url, primary_color, razorpay_account_id } = req.body;
     const institute = await prisma.institute.update({
-      where: { id: req.params.id },
+      where: { id },
       data: {
         ...(name && { name }),
         ...(logo_url && { logo_url }),
@@ -96,6 +100,7 @@ router.patch("/:id", authenticate, async (req: AuthRequest, res: Response): Prom
     });
     res.json({ institute });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ error: "Server error", code: "SERVER_ERROR" });
   }
 });
@@ -103,9 +108,7 @@ router.patch("/:id", authenticate, async (req: AuthRequest, res: Response): Prom
 // GET /api/institutes/:id/stats
 router.get("/:id/stats", authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const tenantId = String(req.user!.tenant_id!);
-    const userId      = String(req.params.userId);
-    const instituteId = String(req.params.instituteId);
+    const tenantId = String(req.user!.tenant_id || req.params.id);
     const [courses, students, revenue] = await Promise.all([
       prisma.course.count({ where: { tenant_id: tenantId } }),
       prisma.enrollment.count({ where: { tenant_id: tenantId } }),
@@ -122,29 +125,12 @@ router.get("/:id/stats", authenticate, async (req: AuthRequest, res: Response): 
       },
     });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ error: "Server error", code: "SERVER_ERROR" });
   }
 });
 
-// Temp: assign tenant to user
-router.patch("/assign-tenant/:userId/:instituteId",
-  async (req: AuthRequest, res: Response): Promise<void> => {
-    try {
-      const tenantId = String(req.user!.tenant_id!);
-      const userId      = String(req.params.userId);
-      const instituteId = String(req.params.instituteId);
-      const user = await prisma.user.update({
-        where: { id: req.params.userId },
-        data: { tenant_id: req.params.instituteId },
-      });
-      res.json({ user });
-    } catch (err) {
-      res.status(500).json({ error: "Server error", code: "SERVER_ERROR" });
-    }
-  }
-);
-
-// Fix tenant assignment - NO AUTH needed (temporary)
+// POST /api/institutes/fix-tenant — no auth (admin tool)
 router.post("/fix-tenant",
   async (req: any, res: Response): Promise<void> => {
     try {
@@ -154,8 +140,8 @@ router.post("/fix-tenant",
         return;
       }
       const user = await prisma.user.update({
-        where: { id: userId },
-        data: { tenant_id: instituteId },
+        where: { id: String(userId) },
+        data: { tenant_id: String(instituteId) },
         select: { id: true, name: true, tenant_id: true },
       });
       res.json({ user });
@@ -166,26 +152,30 @@ router.post("/fix-tenant",
   }
 );
 
-// PATCH /api/institutes/:id/profile — Update full institute profile
+// PATCH /api/institutes/:id/profile
 router.patch("/:id/profile", authenticate,
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
-      const { name, description, city, state, phone, website, established_year, banner_url, subjects, primary_color, logo_url } = req.body;
+      const id = String(req.params.id);
+      const {
+        name, description, city, state, phone, website,
+        established_year, banner_url, subjects, primary_color, logo_url
+      } = req.body;
 
       const institute = await prisma.institute.update({
-        where: { id: req.params.id },
+        where: { id },
         data: {
-          ...(name              && { name }),
-          ...(description       && { description }),
-          ...(city              && { city }),
-          ...(state             && { state }),
-          ...(phone             && { phone }),
-          ...(website           && { website }),
-          ...(established_year  && { established_year: parseInt(established_year) }),
-          ...(banner_url        && { banner_url }),
-          ...(subjects          && { subjects }),
-          ...(primary_color     && { primary_color }),
-          ...(logo_url          && { logo_url }),
+          ...(name             && { name }),
+          ...(description      && { description }),
+          ...(city             && { city }),
+          ...(state            && { state }),
+          ...(phone            && { phone }),
+          ...(website          && { website }),
+          ...(established_year && { established_year: parseInt(established_year) }),
+          ...(banner_url       && { banner_url }),
+          ...(subjects         && { subjects }),
+          ...(primary_color    && { primary_color }),
+          ...(logo_url         && { logo_url }),
         },
       });
 
