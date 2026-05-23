@@ -3,6 +3,8 @@ import { prisma } from "../lib/prisma";
 import { PaymentStatus } from "@prisma/client";
 import { authenticate, requireRole, AuthRequest } from "../middleware/auth";
 import crypto from "crypto";
+import { validate } from "../lib/validate";
+import { createOrderSchema, verifyPaymentSchema } from "../lib/schemas";
 
 const router = Router();
 
@@ -36,6 +38,7 @@ router.get("/", authenticate, async (req: AuthRequest, res: Response): Promise<v
 
 // POST /api/payments/create-order
 router.post("/create-order", authenticate, requireRole("student"),
+  validate(createOrderSchema),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       const { course_id } = req.body;
@@ -93,6 +96,7 @@ router.post("/create-order", authenticate, requireRole("student"),
 
 // POST /api/payments/verify
 router.post("/verify", authenticate, requireRole("student"),
+  validate(verifyPaymentSchema),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;

@@ -1,11 +1,18 @@
-node_modules
-# Keep environment variables out of version control
-.env
+# Dependencies
+node_modules/
 
-# Environment variables
+# Build output
+dist/
+
+# Environment files
 .env
 .env.local
+.env.*.local
 .env.development
 .env.test
 
+# Logs
+*.log
+
+# Prisma generated files (if using Prisma)
 /generated/prisma

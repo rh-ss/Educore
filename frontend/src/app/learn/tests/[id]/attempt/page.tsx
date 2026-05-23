@@ -1,9 +1,12 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import api from "@/lib/api";
+import { getUser } from "@/lib/auth";
 
-export default function TestAttemptPage({ params }: { params: { id: string } }) {
+export default function TestAttemptPage() {
+  const params  = useParams();
+  const testId  = String(params.id);
   const router = useRouter();
   const [test, setTest] = useState<any>(null);
   const [attemptId, setAttemptId] = useState<string | null>(null);
@@ -21,8 +24,8 @@ export default function TestAttemptPage({ params }: { params: { id: string } }) 
     const init = async () => {
       try {
         const [testRes, attemptRes] = await Promise.all([
-          api.get(`/api/tests/${params.id}`),
-          api.post(`/api/tests/${params.id}/attempt/start`),
+          api.get(`/api/tests/${testId}`),
+          api.post(`/api/tests/${testId}/attempt/start`),
         ]);
         setTest(testRes.data.test);
         setAttemptId(attemptRes.data.attempt.id);
@@ -34,7 +37,7 @@ export default function TestAttemptPage({ params }: { params: { id: string } }) 
       }
     };
     init();
-  }, [params.id]);
+  }, [testId]);
 
   // Timer
   useEffect(() => {

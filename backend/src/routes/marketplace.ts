@@ -53,7 +53,7 @@ router.get("/institutes", async (req: Request, res: Response): Promise<void> => 
 router.get("/institutes/:slug", async (req: Request, res: Response): Promise<void> => {
   try {
     const institute = await prisma.institute.findUnique({
-      where: { slug: req.params.slug },
+      where: { slug: String(req.params.slug) },
       include: {
         owner: { select: { id: true, name: true, avatar_url: true } },
         courses: {

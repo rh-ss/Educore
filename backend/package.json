@@ -31,7 +31,8 @@
     "prisma": "^5.22.0",
     "razorpay": "^2.9.6",
     "uuid": "^14.0.0",
-    "xss": "^1.0.15"
+    "xss": "^1.0.15",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

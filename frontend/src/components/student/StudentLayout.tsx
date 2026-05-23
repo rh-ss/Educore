@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { getUser, clearAuth } from "@/lib/auth";
+import NotificationBell from "@/components/NotificationBell";
 
 const navItems = [
   { label: "Home",     href: "/learn",          icon: "🏠" },
@@ -70,6 +71,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
             onClick={() => router.push("/learn/profile")}>
             {user.name?.[0]?.toUpperCase()}
           </div>
+          <NotificationBell />
           <button onClick={() => { clearAuth(); router.push("/login"); }}
             style={{ fontSize: 13, color: "#94a3b8", background: "none", border: "1px solid #e2e8f0", padding: "7px 14px", borderRadius: 9, cursor: "pointer", fontWeight: 500, transition: "all 0.2s" }}
             onMouseEnter={e => { e.currentTarget.style.borderColor = "#fca5a5"; e.currentTarget.style.color = "#ef4444"; }}

@@ -14,6 +14,13 @@ import paymentRoutes     from "./routes/payments";
 import userRoutes        from "./routes/users";
 import testRoutes        from "./routes/tests";
 import marketplaceRoutes from "./routes/marketplace";
+import liveRoutes from "./routes/live";
+import progressRoutes    from "./routes/progress";
+import enrollmentRoutes  from "./routes/enrollments";
+import doubtRoutes from "./routes/doubts";
+import notificationRoutes from "./routes/notifications";
+import reviewRoutes from "./routes/reviews";
+
 
 import {
   globalLimiter,
@@ -90,11 +97,16 @@ app.get("/health", (_req, res) => {
 app.use("/api/auth",        authLimiter, authRoutes);
 app.use("/api/institutes",  instituteRoutes);
 app.use("/api/courses",     courseRoutes);
+app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api/video", videoRoutes);
 app.use("/api/payments",    paymentRoutes);
 app.use("/api/users",       userRoutes);
 app.use("/api/tests",       testRoutes);
 app.use("/api/marketplace", marketplaceRoutes);
+app.use("/api/live", liveRoutes);
+app.use("/api/doubts", doubtRoutes);
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/reviews", reviewRoutes);
 
 // ── 404 handler ───────────────────────────────────────────────
 app.use((req, res) => {

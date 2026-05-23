@@ -2,12 +2,14 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { getUser, clearAuth } from "@/lib/auth";
+import NotificationBell from "@/components/NotificationBell";
 
 const navItems = [
   { label: "Dashboard",   href: "/admin",            icon: "📊" },
   { label: "Institutes",  href: "/admin/institutes",  icon: "🏢" },
   { label: "Users",       href: "/admin/users",       icon: "👥" },
   { label: "Revenue",     href: "/admin/revenue",     icon: "₹"  },
+  { label: "Analytics", href: "/admin/analytics", icon: "📊" },
   { label: "Settings",    href: "/admin/settings",    icon: "⚙️" },
 ];
 
@@ -117,7 +119,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ fontSize: 12, color: "rgba(226,232,240,0.4)", background: "rgba(16,185,129,0.1)", border: "1px solid rgba(16,185,129,0.2)", padding: "4px 12px", borderRadius: 999, display: "flex", alignItems: "center", gap: 6 }}>
+            <NotificationBell />
+            <div style={{ fontSize: 12, color: "#10b981", background: "rgba(16,185,129,0.1)", border: "1px solid rgba(16,185,129,0.2)", padding: "4px 12px", borderRadius: 999, display: "flex", alignItems: "center", gap: 6 }}>
               <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#10b981", display: "inline-block" }} />
               All systems operational
             </div>

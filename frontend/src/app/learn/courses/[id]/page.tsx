@@ -1,35 +1,37 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useParams } from "next/navigation";
 import api from "@/lib/api";
 import { getUser } from "@/lib/auth";
 
-export default function CourseDetailPage({ params }: { params: { id: string } }) {
-  const router = useRouter();
-  const [course, setCourse] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+export default function CourseDetailPage() {
+  const params   = useParams();
+  const courseId = String(params.id);   // ← courseId naam do
+  const router   = useRouter();
+  const [course, setCourse]     = useState<any>(null);
+  const [loading, setLoading]   = useState(true);
   const [enrolling, setEnrolling] = useState(false);
-  const [enrolled, setEnrolled] = useState(false);
+  const [enrolled, setEnrolled]   = useState(false);
   const user = getUser();
 
   useEffect(() => {
-    api.get(`/api/courses/${params.id}`)
+    api.get(`/api/courses/${courseId}`)    // ← courseId
       .then(r => setCourse(r.data.course))
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, [params.id]);
+  }, [courseId]);
 
   const handleEnroll = async () => {
     if (!course) return;
     setEnrolling(true);
     try {
       if (course.is_free) {
-        await api.post(`/api/courses/${params.id}/enroll`);
+        await api.post(`/api/courses/${courseId}/enroll`);
         setEnrolled(true);
-        setTimeout(() => router.push(`/learn/courses/${params.id}/watch`), 1000);
+        setTimeout(() => router.push(`/learn/courses/${courseId}/watch`), 1000);
       } else {
         // Razorpay payment flow
-        const orderRes = await api.post("/api/payments/create-order", { course_id: params.id });
+        const orderRes = await api.post("/api/payments/create-order", { course_id: courseId });
         const { orderId, amount, currency, keyId } = orderRes.data;
 
         const options = {
@@ -46,7 +48,7 @@ export default function CourseDetailPage({ params }: { params: { id: string } })
               razorpay_signature: response.razorpay_signature,
             });
             setEnrolled(true);
-            router.push(`/learn/courses/${params.id}/watch`);
+            router.push(`/learn/courses/${courseId}/watch`);
           },
           prefill: { name: user?.name, email: user?.email },
           theme: { color: "#6366f1" },

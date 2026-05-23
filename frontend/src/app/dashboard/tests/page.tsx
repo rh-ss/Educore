@@ -98,8 +98,9 @@ export default function InstituteTestsPage() {
                   {t.is_published ? "Published" : "Draft"}
                 </span>
                 <button
+                  onClick={() => router.push(`/dashboard/tests/${t.id}/questions`)}
                   style={{ padding: "8px 16px", borderRadius: 10, border: "1px solid #c7d2fe", background: "#eef2ff", color: "#6366f1", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
-                  Add Questions
+                  Add Questions →
                 </button>
               </div>
             </div>

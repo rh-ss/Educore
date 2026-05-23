@@ -2,14 +2,17 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { getUser, clearAuth } from "@/lib/auth";
+import NotificationBell from "@/components/NotificationBell";
 
 const navItems = [
   { label: "Dashboard",  href: "/dashboard",           icon: "📊" },
   { label: "Courses",    href: "/dashboard/courses",    icon: "📚" },
+  { label: "Live Classes", href: "/dashboard/live", icon: "📡" },
   { label: "Teachers",   href: "/dashboard/teachers",   icon: "👨‍🏫" },
   { label: "Students",   href: "/dashboard/students",   icon: "👥" },
   { label: "Tests",      href: "/dashboard/tests",      icon: "📝" },
   { label: "Revenue",    href: "/dashboard/revenue",    icon: "₹"  },
+  { label: "Analytics", href: "/dashboard/analytics", icon: "📊" },
   { label: "Settings",   href: "/dashboard/settings",   icon: "⚙️" },
 ];
 
@@ -111,6 +114,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 1 }}>Institute Admin Panel</div>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <NotificationBell />
             <div style={{ fontSize: 12, color: "#10b981", background: "#ecfdf5", border: "1px solid #a7f3d0", padding: "5px 14px", borderRadius: 999, display: "flex", alignItems: "center", gap: 6, fontWeight: 600 }}>
               <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#10b981", display: "inline-block" }} />
               Live

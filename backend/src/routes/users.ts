@@ -2,6 +2,8 @@ import { Router, Response } from "express";
 import { prisma } from "../lib/prisma";
 import bcrypt from "bcryptjs";
 import { authenticate, requireRole, AuthRequest } from "../middleware/auth";
+import { validate } from "../lib/validate";
+import { inviteTeacherSchema, updateUserSchema } from "../lib/schemas";
 
 const router = Router();
 
@@ -52,7 +54,7 @@ router.get("/", authenticate,
 );
 
 // PATCH /api/users/:id
-router.patch("/:id", authenticate,
+router.patch("/:id", authenticate, validate(updateUserSchema),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       const id = String(req.params.id);
@@ -108,6 +110,7 @@ router.patch("/:id/toggle-active", authenticate,
 // POST /api/users/invite-teacher
 router.post("/invite-teacher", authenticate,
   requireRole("institute_admin", "super_admin"),
+  validate(inviteTeacherSchema),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       const { name, email, password } = req.body;

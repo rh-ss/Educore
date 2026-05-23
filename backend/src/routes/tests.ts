@@ -1,6 +1,8 @@
 import { Router, Response } from "express";
 import { prisma } from "../lib/prisma";
 import { authenticate, requireRole, AuthRequest } from "../middleware/auth";
+import { validate } from "../lib/validate";
+import { createTestSchema, createQuestionSchema } from "../lib/schemas";
 
 const router = Router();
 
@@ -33,6 +35,7 @@ router.get("/", authenticate, async (req: AuthRequest, res: Response): Promise<v
 // POST /api/tests
 router.post("/", authenticate,
   requireRole("institute_admin", "teacher", "super_admin"),
+  validate(createTestSchema),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       const { title, duration_minutes, total_marks, passing_marks, course_id } = req.body;
@@ -89,6 +92,7 @@ router.patch("/:id", authenticate,
 // POST /api/tests/:id/questions
 router.post("/:id/questions", authenticate,
   requireRole("institute_admin", "teacher", "super_admin"),
+  validate(createQuestionSchema),
   async (req: AuthRequest, res: Response): Promise<void> => {
     try {
       const testId = String(req.params.id);

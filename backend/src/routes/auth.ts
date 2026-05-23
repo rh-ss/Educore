@@ -2,7 +2,10 @@ import { Router, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { prisma } from "../lib/prisma";
+import { sendWelcomeEmail } from "../lib/email";
 import { authenticate, AuthRequest, blacklistToken } from "../middleware/auth";
+import { validate } from "../lib/validate";
+import { registerSchema, loginSchema, changePasswordSchema } from "../lib/schemas";
 
 const router = Router();
 
@@ -23,7 +26,7 @@ const signTokens = (user: {
 };
 
 // POST /api/auth/register
-router.post("/register", async (req: Request, res: Response): Promise<void> => {
+router.post("/register", validate(registerSchema), async (req: Request, res: Response): Promise<void> => {
   try {
     const { name, email, password, role, tenant_id, phone } = req.body;
 
@@ -47,6 +50,9 @@ router.post("/register", async (req: Request, res: Response): Promise<void> => {
 
     const tokens = signTokens(user);
 
+    // Send welcome email (non-blocking)
+    sendWelcomeEmail(user.name, user.email, user.role).catch(console.error);
+
     res.status(201).json({ user, accessToken: tokens.access, refreshToken: tokens.refresh });
   } catch (err) {
     console.error(err);
@@ -55,7 +61,7 @@ router.post("/register", async (req: Request, res: Response): Promise<void> => {
 });
 
 // POST /api/auth/login
-router.post("/login", async (req: Request, res: Response): Promise<void> => {
+router.post("/login", validate(loginSchema), async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password } = req.body;
 
@@ -151,7 +157,7 @@ router.post("/logout", authenticate, async (req: AuthRequest, res: Response): Pr
 });
 
 // POST /api/auth/change-password
-router.post("/change-password", authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
+router.post("/change-password", validate(changePasswordSchema), authenticate, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { currentPassword, newPassword } = req.body;
 

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import api from "@/lib/api";
+import toast from "react-hot-toast";
 
 export default function CoursesPage() {
   const router = useRouter();
@@ -9,9 +10,33 @@ export default function CoursesPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
+  // Assign Teacher states
+  const [assignModal, setAssignModal] = useState<{ courseId: string; current: any } | null>(null);
+  const [teachers, setTeachers]       = useState<any[]>([]);
+  const [assigning, setAssigning]     = useState(false);
+
   useEffect(() => {
-    api.get("/api/courses").then(r => setCourses(r.data.courses || [])).catch(console.error).finally(() => setLoading(false));
+    Promise.all([
+      api.get("/api/courses"),
+      api.get("/api/users?role=teacher"),
+    ]).then(([c, t]) => {
+      setCourses(c.data.courses || []);
+      setTeachers(t.data.users  || []);
+    }).catch(console.error).finally(() => setLoading(false));
   }, []);
+
+  const assignTeacher = async (courseId: string, teacherId: string) => {
+    setAssigning(true);
+    try {
+      await api.patch(`/api/courses/${courseId}/assign-teacher`, { teacher_id: teacherId });
+      const res = await api.get("/api/courses");
+      setCourses(res.data.courses || []);
+      setAssignModal(null);
+      toast.success("Teacher assigned!");
+    } catch (err: any) {
+      toast.error(err.response?.data?.error || "Failed to assign");
+    } finally { setAssigning(false); }
+  };
 
   const filtered = courses.filter(c =>
     c.title.toLowerCase().includes(search.toLowerCase())
@@ -85,9 +110,64 @@ export default function CoursesPage() {
                 >
                   Edit Course →
                 </button>
+                <button
+                  onClick={e => { e.stopPropagation(); setAssignModal({ courseId: c.id, current: c.teacher }); }}
+                  style={{ marginTop: 8, width: "100%", padding: "9px 0", borderRadius: 10, border: "1px solid #a7f3d0", background: "#ecfdf5", color: "#10b981", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+                  👨‍🏫 {c.teacher ? `Assigned: ${c.teacher.name}` : "Assign Teacher"}
+                </button>
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Assign Teacher Modal */}
+      {assignModal && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, backdropFilter: "blur(6px)" }}>
+          <div style={{ background: "#fff", borderRadius: 24, padding: 32, width: "100%", maxWidth: 440, boxShadow: "0 24px 64px rgba(0,0,0,0.15)" }}>
+            <h3 style={{ fontSize: 18, fontWeight: 800, color: "#1e293b", marginBottom: 6 }}>Assign Teacher</h3>
+            <p style={{ fontSize: 14, color: "#64748b", marginBottom: 20 }}>
+              {assignModal.current ? `Current: ${assignModal.current.name}` : "No teacher assigned yet"}
+            </p>
+
+            {teachers.length === 0 ? (
+              <div style={{ textAlign: "center", padding: "24px 0", color: "#94a3b8", fontSize: 14 }}>
+                No teachers in your institute yet.<br/>
+                <button onClick={() => router.push("/dashboard/teachers")}
+                  style={{ marginTop: 12, background: "linear-gradient(135deg,#6366f1,#8b5cf6)", border: "none", color: "#fff", padding: "8px 20px", borderRadius: 8, cursor: "pointer", fontSize: 13, fontWeight: 700 }}>
+                  Add Teachers First →
+                </button>
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
+                {teachers.map((t: any) => (
+                  <button key={t.id}
+                    onClick={() => assignTeacher(assignModal.courseId, t.id)}
+                    disabled={assigning}
+                    style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 16px", borderRadius: 12, border: `2px solid ${assignModal.current?.id === t.id ? "#6366f1" : "#e2e8f0"}`, background: assignModal.current?.id === t.id ? "#eef2ff" : "#f8fafc", cursor: "pointer", transition: "all 0.15s", textAlign: "left" }}
+                    onMouseEnter={e => { if (assignModal.current?.id !== t.id) e.currentTarget.style.borderColor = "#c7d2fe"; }}
+                    onMouseLeave={e => { if (assignModal.current?.id !== t.id) e.currentTarget.style.borderColor = "#e2e8f0"; }}
+                  >
+                    <div style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg,#3b82f6,#1d4ed8)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 800, color: "#fff", flexShrink: 0 }}>
+                      {t.avatar_url ? <img src={t.avatar_url} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "50%" }} alt="" /> : t.name?.[0]?.toUpperCase()}
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: "#1e293b" }}>{t.name}</div>
+                      <div style={{ fontSize: 12, color: "#94a3b8" }}>{t.email}</div>
+                    </div>
+                    {assignModal.current?.id === t.id && (
+                      <span style={{ marginLeft: "auto", fontSize: 16 }}>✅</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <button onClick={() => setAssignModal(null)}
+              style={{ width: "100%", padding: "12px 0", borderRadius: 11, border: "1px solid #e2e8f0", background: "#f8fafc", color: "#64748b", fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
+              Cancel
+            </button>
+          </div>
         </div>
       )}
     </div>

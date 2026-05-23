@@ -51,7 +51,9 @@ export default function Navbar() {
 
         {/* CTA */}
         <div style={{ display: "flex", alignItems: "center", gap: 12 }} className="hidden md:flex">
-          <button style={{ background: "none", border: "1px solid rgba(255,255,255,0.15)", color: "#e2e8f0", padding: "9px 20px", borderRadius: 10, fontSize: 14, fontWeight: 500, cursor: "pointer" }}
+          <button
+            onClick={() => window.location.href = "/login"}
+            style={{ background: "none", border: "1px solid rgba(255,255,255,0.15)", color: "#e2e8f0", padding: "9px 20px", borderRadius: 10, fontSize: 14, fontWeight: 500, cursor: "pointer" }}
             onMouseEnter={e => (e.currentTarget.style.background = "rgba(255,255,255,0.06)")}
             onMouseLeave={e => (e.currentTarget.style.background = "none")}
           >Login</button>
@@ -63,8 +65,11 @@ export default function Navbar() {
           >
             Explore Institutes
           </button>
-          <button onClick={() => go("#demo")} className="btn-p text-sm px-5 py-2.5">
-            Book Demo →
+          <button
+            onClick={() => go("demo")}
+            className="btn-p text-sm px-5 py-2.5"
+          >
+            Book Demo
           </button>
         </div>
 

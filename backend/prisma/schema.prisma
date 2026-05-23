@@ -64,6 +64,7 @@ model User {
   doubt_replies    DoubtMessage[] @relation("DoubtReplies")
   notifications    Notification[]
   tests_created    Test[]
+  reviews          Review[]       @relation("StudentReviews")
 
   @@map("users")
 }
@@ -122,6 +123,7 @@ model Course {
   payments    Payment[]
   tests       Test[]
   doubts      DoubtMessage[]
+  reviews     Review[]
 
   @@map("courses")
 }
@@ -279,4 +281,20 @@ model Notification {
   user User @relation(fields: [user_id], references: [id])
 
   @@map("notifications")
+}
+
+model Review {
+  id         String   @id @default(uuid())
+  course_id  String
+  student_id String
+  tenant_id  String
+  rating     Int
+  comment    String?
+  created_at DateTime @default(now())
+
+  course  Course @relation(fields: [course_id], references: [id], onDelete: Cascade)
+  student User   @relation("StudentReviews", fields: [student_id], references: [id])
+
+  @@unique([student_id, course_id])
+  @@map("reviews")
 }
